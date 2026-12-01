@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Standard tests
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v6.1.0
     - uses: dtolnay/rust-toolchain@stable
     - name: cargo install
       run: cargo install --locked cargo-deny tickbox

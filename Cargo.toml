@@ -10,7 +10,6 @@ description = "Simple tui workflow executor."
 keywords = ["test", "pre-commit"]
 
 [dependencies]
-ansi-parser = "0.9.1"
 ansi-to-tui = "9.0.0"
 anyhow = "1.0.95"
 itertools = "0.14"

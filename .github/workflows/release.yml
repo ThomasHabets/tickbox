@@ -16,7 +16,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  wait-for-tests:
+    name: Wait for push tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+
+    steps:
+      - name: Require main
+        env:
+          RELEASE_BRANCH: ${{ github.ref_name }}
+        run: test "$RELEASE_BRANCH" = main
+
+      - name: Wait for runtests.yml on push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          while true; do
+            run=$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/runtests.yml/runs" \
+              -f event=push -f branch=main -f head_sha="$RELEASE_SHA" \
+              -F per_page=1 \
+              --jq '.workflow_runs[0] | [.status // "missing", .conclusion // "pending", .html_url // ""] | @tsv')
+            read -r status conclusion url <<< "$run"
+            if [ "$status" = completed ]; then
+              echo "Push tests finished: $conclusion $url"
+              test "$conclusion" = success
+              exit
+            fi
+            echo "Waiting for push tests for $RELEASE_SHA: $status $url"
+            sleep 10
+          done
+
   release:
+    needs: wait-for-tests
     runs-on: ubuntu-latest
 
     steps:
@@ -24,10 +59,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require main
+      - name: Require tested commit
         env:
-          RELEASE_BRANCH: ${{ github.ref_name }}
-        run: test "$RELEASE_BRANCH" = main
+          RELEASE_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
 
       - uses: dtolnay/rust-toolchain@stable
 

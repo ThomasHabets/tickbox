@@ -542,8 +542,24 @@ fn strip_newlines(os: OsString) -> OsString {
     }
 }
 
+/// User and system CPU time for this process or its reaped children.
+fn cpu_time(who: libc::c_int) -> Result<Duration> {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage>::uninit();
+    // SAFETY: usage points to writable storage for a rusage struct.
+    if unsafe { libc::getrusage(who, usage.as_mut_ptr()) } != 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: getrusage initialized the struct on success.
+    let usage = unsafe { usage.assume_init() };
+    Ok(
+        Duration::from_secs((usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) as u64)
+            + Duration::from_micros((usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) as u64),
+    )
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    let started = Instant::now();
     let opt = Opt::parse();
     simplelog::WriteLogger::init(
         simplelog::LevelFilter::Info,
@@ -673,7 +689,17 @@ async fn main() -> Result<()> {
     } else {
         run_tui(rx).await?;
     }
-    if !runner.await? {
+    let success = runner.await;
+    let wall = started.elapsed();
+    let self_cpu = cpu_time(libc::RUSAGE_SELF)?;
+    let children_cpu = cpu_time(libc::RUSAGE_CHILDREN)?;
+    println!(
+        "Time: wall {:.3}s, CPU self {:.3}s, CPU children {:.3}s",
+        wall.as_secs_f64(),
+        self_cpu.as_secs_f64(),
+        children_cpu.as_secs_f64(),
+    );
+    if !success? {
         std::process::exit(1);
     }
     Ok(())

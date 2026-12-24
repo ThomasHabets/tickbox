@@ -59,6 +59,11 @@ in the workflow. Here's an example config:
 
 ## Using the UI
 
+After the workflow finishes and the TUI closes, tickbox prints elapsed wall
+clock time and CPU time for itself and its children. CPU times include both
+user and system time. Wall clock time includes time spent waiting in the TUI.
+The same summary is printed in non-TUI mode, including for failed workflows.
+
 The UI has two main parts: The top part shows all the steps in the workflow, and
 how they're going. The bottom part shows the output of all steps.
 

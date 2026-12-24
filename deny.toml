@@ -19,6 +19,12 @@ allow = [
 confidence-threshold = 0.8
 
 [bans]
+skip = [
+    # Get duplicates all the time.
+    { crate = "syn", reason = "always someone on syn 2" },
+    { crate = "windows-sys", reason = "bumps all the time" },
+    { crate = "windows-link", reason = "bumps all the time" },
+]
 
 [sources]
 unknown-registry = "deny"
